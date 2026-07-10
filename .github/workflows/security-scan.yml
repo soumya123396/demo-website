@@ -2,9 +2,9 @@ name: Security Scan with SARIF
 
 on:
   push:
-    branches: [ master  ]
+    branches: [ master ]
   pull_request:
-    branches: [ master  ]
+    branches: [ master ]
   workflow_dispatch:
 
 jobs:
@@ -18,36 +18,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Create Test SARIF Report
+      - name: Install Semgrep
         run: |
-          cat > results.sarif << 'EOF'
-          {
-            "version": "2.1.0",
-            "runs": [{
-              "tool": {
-                "driver": {
-                  "name": "SarifGitHubApp",
-                  "rules": [{
-                    "id": "TEST-001",
-                    "shortDescription": {"text": "Test Finding"},
-                    "defaultConfiguration": {"level": "warning"}
-                  }]
-                }
-              },
-              "results": [{
-                "ruleId": "TEST-001",
-                "level": "warning",
-                "message": {"text": "Test vulnerability - SARIF upload working!"},
-                "locations": [{
-                  "physicalLocation": {
-                    "artifactLocation": {"uri": "src/test.js"},
-                    "region": {"startLine": 10}
-                  }
-                }]
-              }]
-            }]
-          }
-          EOF
+          pip install semgrep
+          semgrep --version
+
+      - name: Run Security Scan
+        run: |
+          echo "🔍 Scanning code..."
+          
+          semgrep scan \
+            --config auto \
+            --config p/security-audit \
+            --config p/owasp-top-ten \
+            --config p/python \
+            --config p/javascript \
+            --sarif \
+            --output results.sarif \
+            ./src/
+          
+          echo "✅ Scan complete!"
+
+      - name: Show Summary
+        run: |
+          echo "📊 Vulnerability Summary:"
+          echo ""
+          if [ -f results.sarif ]; then
+            echo "✅ SARIF file generated"
+            cat results.sarif | jq '.runs[0].results | length' | xargs echo "Total vulnerabilities: "
+          fi
 
       - name: Upload SARIF to Security Tab
         uses: github/codeql-action/upload-sarif@v3
