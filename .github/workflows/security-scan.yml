@@ -1,0 +1,55 @@
+name: Security Scan with SARIF
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create Test SARIF Report
+        run: |
+          cat > results.sarif << 'EOF'
+          {
+            "version": "2.1.0",
+            "runs": [{
+              "tool": {
+                "driver": {
+                  "name": "SarifGitHubApp",
+                  "rules": [{
+                    "id": "TEST-001",
+                    "shortDescription": {"text": "Test Finding"},
+                    "defaultConfiguration": {"level": "warning"}
+                  }]
+                }
+              },
+              "results": [{
+                "ruleId": "TEST-001",
+                "level": "warning",
+                "message": {"text": "Test vulnerability - SARIF upload working!"},
+                "locations": [{
+                  "physicalLocation": {
+                    "artifactLocation": {"uri": "src/test.js"},
+                    "region": {"startLine": 10}
+                  }
+                }]
+              }]
+            }]
+          }
+          EOF
+
+      - name: Upload SARIF to Security Tab
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: results.sarif
